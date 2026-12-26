@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CERCA MÍO</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 :root{--az:#1455ff;--osc:#081a4b;--bg:#f3f6fd}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--osc);font:16px/1.4 system-ui,sans-serif;padding-bottom:90px}
@@ -39,12 +37,10 @@ nav button{background:none;color:var(--osc)}
 <main>
 <section id="home"></section>
 <section id="res" hidden>
-<div class="row"><button class="sec" id="vl">Lista</button><button class="sec" id="vm">Mapa</button><button class="sec" id="od">Más cerca</button><button class="sec" id="oa">Abiertos primero</button></div>
-<p id="msg" aria-live="polite"></p><div id="map" hidden></div><div id="list"></div>
-<small>Datos: © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Los horarios pueden estar desactualizados.</small>
+<p id="msg" aria-live="polite"></p><div id="list"></div><small>Mapa y datos: Google Maps.</small>
 </section>
 </main>
-<nav><button data-n="home">🏠 Inicio</button><button data-n="map">🗺️ Mapa</button><button data-n="fav">⭐ Favoritos</button><button data-n="sug">➕ Sugerir</button></nav>
+<nav><button data-n="home">🏠 Inicio</button><button data-n="sug">➕ Sugerir</button></nav>
 <script>
 const $=s=>document.querySelector(s);
 // icono, nombre, filtro OSM, palabras clave
@@ -75,7 +71,7 @@ const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0301]/g,"");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let pos=null,items=[],soloAbiertos=false,map,marks,seq=0;
+let pos=null,soloAbiertos=false,seq=0;
 
 function home(all){
  const h=load("hist");
@@ -84,17 +80,6 @@ function home(all){
  ${h.length?`<h2>Tus búsquedas</h2><div class="row">${h.map(t=>`<button class="sec" data-q="${esc(t)}">${esc(t)}</button>`).join("")}</div>`:""}`;
 }
 function show(v){$("#home").hidden=v!=="home";$("#res").hidden=v==="home"}
-function view(m){
- $("#map").hidden=!m;$("#list").hidden=m;
- if(!m)return;
- if(!map){map=L.map("map");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);marks=L.layerGroup().addTo(map)}
- map.invalidateSize();marks.clearLayers();
- const pts=items.map(x=>[x.lat,x.lon]);
- items.forEach(x=>L.circleMarker([x.lat,x.lon],{radius:9}).bindPopup(card(x)).addTo(marks));
- if(pos){L.circleMarker(pos,{radius:8,color:"#c02b2b"}).bindPopup("Punto de búsqueda").addTo(marks);pts.push(pos)}
- pts.length?map.fitBounds(pts,{maxZoom:15,padding:[30,30]}):map.setView([-32.816,-61.395],14);
-}
-
 async function geo(url){const r=await fetch(url);if(!r.ok)throw 0;return r.json()}
 function gps(){return new Promise((ok,no)=>{
  if(!navigator.geolocation)return no();
@@ -112,61 +97,15 @@ async function city(){
  }catch{$("#loc").textContent="Sin conexión. Probá de nuevo."}
 }
 
-// Interpreta horarios simples de OSM; si no entiende algo, no afirma nada
-function abierto(h){
- if(!h)return null;if(h==="24/7")return true;
- const D=["Su","Mo","Tu","We","Th","Fr","Sa"],w=[[],[],[],[],[],[],[]];
- for(let r of h.split(";")){
-  r=r.trim();if(!r||/^PH\b/.test(r))continue;
-  const m=r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)[-,]?)+)?\s*(off|closed|[\d:,\- ]+)$/);if(!m)return null;
-  let days=[0,1,2,3,4,5,6];
-  if(m[1]){days=[];for(const p of m[1].split(",").filter(Boolean)){const[a,b]=p.split("-").map(x=>D.indexOf(x));for(let i=a;;i=(i+1)%7){days.push(i);if(b===undefined||i===b)break}}}
-  const t=[];
-  if(!/off|closed/.test(m[2]))for(const x of m[2].split(",")){const n=x.trim().match(/^(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)$/);if(!n)return null;t.push([n[1]*60+ +n[2],n[3]*60+ +n[4]])}
-  days.forEach(d=>w[d]=t);
- }
- const now=new Date(),d=now.getDay(),t=now.getHours()*60+now.getMinutes();
- return w[d].some(([a,b])=>b>a?t>=a&&t<b:t>=a)||w[(d+6)%7].some(([a,b])=>b<=a&&t<b);
-}
-const dist=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
-
-function card(x){
- const a=abierto(x.hours),tel=x.tel.replace(/[^\d+]/g,""),wa=x.wa.replace(/\D/g,"");
- return `<div class="card"><h3>${x.icon} ${esc(x.name)}</h3><div>${esc(x.cat)}${pos?` · ${dist(pos,[x.lat,x.lon]).toFixed(1)} km en línea recta`:""}</div>
- <div class="${a===null?"":a?"si":"no"}">${a===null?"Estado sin confirmar":a?"ABIERTO":"CERRADO"}</div>
- <div class="row"><a class="btn" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}">Cómo llegar</a>${tel?`<a class="btn" href="tel:${tel}">Llamar</a>`:""}${wa?`<a class="btn" target="_blank" href="https://wa.me/${wa}">WhatsApp</a>`:""}<button class="sec" data-fav="${x.id}">${load("fav").some(f=>f.id===x.id)?"★ Guardado":"☆ Guardar"}</button><button class="sec" data-share="${x.id}">Compartir</button></div>
- <details><summary>Ver detalles</summary><p>${esc(x.addr||"Dirección no informada")}<br>Horario: ${esc(x.hours||"no informado")}<br>Teléfono: ${esc(x.tel||"no informado")}</p><a target="_blank" href="https://www.openstreetmap.org/${x.id}">Ver o corregir en OpenStreetMap</a></details></div>`;
-}
-function render(){
- let l=[...items];
- if(pos)l.sort((a,b)=>dist(pos,[a.lat,a.lon])-dist(pos,[b.lat,b.lon]));
- const r=x=>{const a=abierto(x.hours);return a?0:a===null?1:2};
- if(soloAbiertos)l.sort((a,b)=>r(a)-r(b));
- $("#list").innerHTML=l.map(card).join("");
-}
-
 async function search(i,text){
- show("res");view(false);const id=++seq;items=[];render();const msg=t=>$("#msg").textContent=t;
+ show("res");const id=++seq;$("#list").innerHTML="";const msg=t=>$("#msg").textContent=t;
  if(i===1){msg("Turnos publicados por @farmacias_cgomez en Instagram. Revisá la fecha.");$("#list").innerHTML='<a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/farmacias_cgomez/">Ver farmacia de turno</a>';return}
- if(!pos){try{await gps()}catch{return msg("Necesito una ubicación: activala o elegí otra ciudad.")}}
- msg("Buscando cerca tuyo…");
- const f=i>=0?C[i][2]:`["name"~"${text.replace(/[^\p{L}\p{N} ]/gu,"")}",i]`;
- try{
-  let els=[];
-  for(const radio of [5000,20000]){
-   const body=new URLSearchParams({data:`[out:json][timeout:25];nwr${f}(around:${radio},${pos});out center 100;`});
-   let ok=false;
-   for(const u of ["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.private.coffee/api/interpreter"]){
-    try{const c=new AbortController();setTimeout(()=>c.abort(),20000);
-     const r=await fetch(u,{method:"POST",body,signal:c.signal});if(!r.ok)continue;
-     const j=await r.json();if(j.remark&&!j.elements.length)continue;els=j.elements;ok=true;break}catch{}
-   }
-   if(!ok)throw 0;if(els.length)break;
-  }
-  if(id!==seq)return;
-  items=els.map(e=>{const t=e.tags||{},c=i>=0?C[i]:["📌","Comercio"];return{id:e.type+"/"+e.id,lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,name:t.name||c[1]+" (sin nombre)",cat:c[1],icon:c[0],addr:[t["addr:street"],t["addr:housenumber"],t["addr:city"]].filter(Boolean).join(" "),hours:t.opening_hours||"",tel:(t.phone||t["contact:phone"]||t["contact:mobile"]||"").split(";")[0],wa:(t["contact:whatsapp"]||"").split(";")[0]}});
-  msg(items.length?items.length+" resultados":"No hay resultados cargados en OpenStreetMap. Podés sugerir el negocio.");render();
- }catch{if(id===seq)msg("El servicio de mapas no respondió. Probá de nuevo en un minuto.")}
+ if(!pos){msg("Buscando tu ubicación…");try{await gps()}catch{return msg("Activá la ubicación o elegí una ciudad y volvé a buscar.")}}
+ if(id!==seq)return;
+ const z=$("#loc").textContent.replace("📍 ","");
+ const q=(i>=0?C[i][1]:text)+(soloAbiertos?" abierto ahora":"")+(z!=="Tu ubicación"?" en "+z:" cerca de "+pos.join(","));
+ msg("Resultados para: "+q);
+ $("#list").innerHTML=`<iframe title="Mapa de resultados" style="width:100%;height:65vh;border:0;border-radius:18px" src="https://www.google.com/maps?q=${encodeURIComponent(q)}&output=embed"></iframe>`;
 }
 function query(t){
  const n=norm(t).trim();if(!n)return;
@@ -176,19 +115,12 @@ function query(t){
 }
 $("#f").onsubmit=e=>{e.preventDefault();query($("#q").value)};
 $("#gps").onclick=()=>gps().catch(()=>{});$("#city").onclick=city;
-$("#vl").onclick=()=>view(false);$("#vm").onclick=()=>view(true);
-$("#od").onclick=()=>{soloAbiertos=false;render()};$("#oa").onclick=()=>{soloAbiertos=true;render()};
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
  if(d.c)search(+d.c);
  if("all" in d)home(true);
  if(d.q){$("#q").value=d.q;query(d.q)}
- const id=d.fav||d.share,x=id&&[...items,...load("fav")].find(v=>v.id===id);
- if(d.fav){const f=load("fav"),ya=f.some(v=>v.id===id);save("fav",ya?f.filter(v=>v.id!==id):[...f,x]);b.textContent=ya?"☆ Guardar":"★ Guardado"}
- if(d.share){const t=`${x.name} https://www.openstreetmap.org/${x.id}`;navigator.share?navigator.share({text:t}).catch(()=>{}):window.open("https://wa.me/?text="+encodeURIComponent(t))}
  if(d.n==="home"){show("home");home()}
- if(d.n==="map"){show("res");view(true)}
- if(d.n==="fav"){seq++;show("res");view(false);items=load("fav");$("#msg").textContent=items.length?"Tus favoritos":"Todavía no guardaste favoritos.";render()}
  if(d.n==="sug"){const n=prompt("Nombre, rubro y dirección del negocio");if(n)window.open("https://wa.me/?text="+encodeURIComponent("Sugerencia para CERCA MÍO: "+n))}
 });
 home();
