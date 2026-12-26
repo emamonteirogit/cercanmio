@@ -154,8 +154,14 @@ async function search(i,text){
  try{
   let els=[];
   for(const radio of [5000,20000]){
-   const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:`[out:json][timeout:25];nwr${f}(around:${radio},${pos});out center 100;`})});
-   if(!r.ok)throw 0;els=(await r.json()).elements;if(els.length)break;
+   const body=new URLSearchParams({data:`[out:json][timeout:25];nwr${f}(around:${radio},${pos});out center 100;`});
+   let ok=false;
+   for(const u of ["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.private.coffee/api/interpreter"]){
+    try{const c=new AbortController();setTimeout(()=>c.abort(),20000);
+     const r=await fetch(u,{method:"POST",body,signal:c.signal});if(!r.ok)continue;
+     const j=await r.json();if(j.remark&&!j.elements.length)continue;els=j.elements;ok=true;break}catch{}
+   }
+   if(!ok)throw 0;if(els.length)break;
   }
   if(id!==seq)return;
   items=els.map(e=>{const t=e.tags||{},c=i>=0?C[i]:["📌","Comercio"];return{id:e.type+"/"+e.id,lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,name:t.name||c[1]+" (sin nombre)",cat:c[1],icon:c[0],addr:[t["addr:street"],t["addr:housenumber"],t["addr:city"]].filter(Boolean).join(" "),hours:t.opening_hours||"",tel:(t.phone||t["contact:phone"]||t["contact:mobile"]||"").split(";")[0],wa:(t["contact:whatsapp"]||"").split(";")[0]}});
