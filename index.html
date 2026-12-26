@@ -147,7 +147,7 @@ function render(){
 
 async function search(i,text){
  show("res");view(false);const id=++seq;items=[];render();const msg=t=>$("#msg").textContent=t;
- if(i===1)return msg("Todavía no hay una fuente confiable de turnos. Confirmá con una farmacia o el Colegio de Farmacéuticos.");
+ if(i===1){msg("Turnos publicados por @farmacias_cgomez en Instagram. Revisá la fecha.");$("#list").innerHTML='<a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/farmacias_cgomez/">Ver farmacia de turno</a>';return}
  if(!pos){try{await gps()}catch{return msg("Necesito una ubicación: activala o elegí otra ciudad.")}}
  msg("Buscando cerca tuyo…");
  const f=i>=0?C[i][2]:`["name"~"${text.replace(/[^\p{L}\p{N} ]/gu,"")}",i]`;
