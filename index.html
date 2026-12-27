@@ -153,20 +153,20 @@ function render(){
  $("#list").innerHTML=l.map(card).join("");
 }
 
-async function search(i,text){
+async function search(i,text,retry){
  show("res");const id=++seq;items=[];render();const msg=t=>$("#msg").innerHTML=t;
+ window.__last=[i,text];
  if(i===1){msg("Turnos publicados por @farmacias_cgomez en Instagram. Revisá la fecha.");$("#list").innerHTML='<a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/farmacias_cgomez/">Ver farmacia de turno</a>';return}
  if(!pos){try{await gps()}catch{return msg("Necesito una ubicación: activala o elegí otra ciudad.")}}
  msg("Buscando cerca tuyo…");
  const f=i>=0?C[i][2]:`["name"~"${text.replace(/[^\p{L}\p{N} ]/gu,"")}",i]`;
  const cat=i>=0?C[i]:["📌","Comercio"];
- // 1) Overpass: varios servidores de respaldo, uno por uno
  const mirrors=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.nchc.org.tw/api/interpreter"];
  let els=null;
  for(const radio of [5000,20000]){
   const body=new URLSearchParams({data:`[out:json][timeout:30];nwr${f}(around:${radio},${pos[0]},${pos[1]});out center 100;`});
   for(const u of mirrors){
-   try{const c=new AbortController();const to=setTimeout(()=>c.abort(),25000);
+   try{const c=new AbortController();const to=setTimeout(()=>c.abort(),15000);
     const r=await fetch(u,{method:"POST",body,signal:c.signal});clearTimeout(to);
     if(!r.ok)continue;const j=await r.json();if(j.elements&&j.elements.length){els=j.elements;break}
    }catch{}
@@ -179,18 +179,30 @@ async function search(i,text){
   items=els.map(e=>{const t=e.tags||{};return{id:e.type+"/"+e.id,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,name:t.name||cat[1]+" (sin nombre)",cat:cat[1],icon:cat[0],addr:[t["addr:street"],t["addr:housenumber"],t["addr:city"]].filter(Boolean).join(" "),hours:t.opening_hours||"",tel:(t.phone||t["contact:phone"]||t["contact:mobile"]||"").split(";")[0],wa:(t["contact:whatsapp"]||"").split(";")[0]}});
   msg(items.length?items.length+" resultados":"No hay resultados cargados en OpenStreetMap. Podés sugerir el negocio.");render();return;
  }
- // 2) Respaldo: Nominatim (busca por nombre + zona, no depende de Overpass)
+ // Respaldo 2: Photon (busca por tipo de negocio, no por nombre)
  try{
   msg("El servicio principal está lento, probando búsqueda alternativa…");
-  const q=i>=0?C[i][1]:text;
-  const vb=`${pos[1]-0.25},${pos[0]+0.25},${pos[1]+0.25},${pos[0]-0.25}`;
-  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=50&addressdetails=1&viewbox=${vb}&bounded=1&q=`+encodeURIComponent(q));
-  const j=await r.json();
+  // extrae amenity/shop/etc del filtro OSM, ej ["amenity"="pharmacy"] -> amenity:pharmacy
+  let tag=null;if(i>=0){const m=C[i][2].match(/\["?([a-z_]+)"?~?"=?([a-z_]+)/);if(m)tag=m[1]+":"+m[2];}
+  let url;
+  if(tag)url=`https://photon.komoot.io/api/?osm_tag=${encodeURIComponent(tag)}&lat=${pos[0]}&lon=${pos[1]}&limit=50`;
+  else url=`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${pos[0]}&lon=${pos[1]}&limit=50`;
+  const r=await fetch(url);const j=await r.json();
   if(id!==seq)return;
+  const feats=(j.features||[]).filter(x=>x.geometry&&x.geometry.coordinates);
+  items=feats.map((x,ix)=>{const p=x.properties||{};return{id:"photon/"+(p.osm_id||ix),lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],name:p.name||cat[1]+" (sin nombre)",cat:cat[1],icon:cat[0],addr:[p.street,p.housenumber,p.city||p.town].filter(Boolean).join(" "),hours:"",tel:"",wa:""}});
+  if(items.length){msg(items.length+" resultados (búsqueda alternativa)");render();return}
+ }catch{}
+ // Respaldo 3: Nominatim por nombre en singular / texto
+ try{
+  const q=i>=0?C[i][1].replace(/s$/,""):text;
+  const vb=`${pos[1]-0.3},${pos[0]+0.3},${pos[1]+0.3},${pos[0]-0.3}`;
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=50&addressdetails=1&viewbox=${vb}&bounded=1&q=`+encodeURIComponent(q));
+  const j=await r.json();if(id!==seq)return;
   items=j.filter(e=>e.lat&&e.lon).map((e,ix)=>{const a=e.address||{};return{id:"nominatim/"+(e.osm_id||ix),lat:+e.lat,lon:+e.lon,name:e.display_name.split(",")[0]||cat[1],cat:cat[1],icon:cat[0],addr:[a.road,a.house_number,a.city||a.town||a.village].filter(Boolean).join(" "),hours:"",tel:"",wa:""}});
   if(items.length){msg(items.length+" resultados (búsqueda alternativa)");render();return}
  }catch{}
- if(id===seq)msg('El servicio de mapas no respondió. <button class="btn" onclick="location.reload()">Reintentar</button>');
+ if(id===seq)msg('El servicio de mapas no respondió. <button class="btn" id="retry">Reintentar</button>');
 }
 function query(t){
  const n=norm(t).trim();if(!n)return;
@@ -200,6 +212,7 @@ function query(t){
 }
 $("#f").onsubmit=e=>{e.preventDefault();query($("#q").value)};
 $("#gps").onclick=()=>gps().catch(()=>{});$("#city").onclick=city;
+document.addEventListener("click",e=>{if(e.target.id==="retry"&&window.__last)search(window.__last[0],window.__last[1],true)});
 $("#od").onclick=()=>{soloAbiertos=false;render()};$("#oa").onclick=()=>{soloAbiertos=true;render()};
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
