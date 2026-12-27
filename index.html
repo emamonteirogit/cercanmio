@@ -53,18 +53,18 @@ nav button{background:none;color:var(--osc)}
 <small id="loc">Todavía sin ubicación</small>
 </div></header>
 <main>
-<section id="home"><h2>Categorías</h2><div class="grid"><button data-c="0"><span>💊</span>Farmacias</button><button data-c="1"><span>🌙</span>Farmacias de turno</button><button data-c="2"><span>🍽️</span>Restaurantes</button><button data-c="3"><span>🍕</span>Rotiserías y comida</button><button data-c="4"><span>🛒</span>Supermercados</button><button data-c="5"><span>⛽</span>Estaciones de servicio</button><button data-c="6"><span>🐾</span>Veterinarias</button><button data-c="7"><span>🏥</span>Clínicas y hospitales</button><button data-all=""><span>➕</span>Ver todas</button></div>
- <h2>Accesos rápidos</h2><div class="row"><button class="sec" data-q="Farmacia abierta ahora">Farmacia abierta ahora</button><button class="sec" data-q="Rotisería cerca de mí">Rotisería cerca de mí</button><button class="sec" data-q="Cajero automático">Cajero automático</button><button class="sec" data-q="Restaurante abierto">Restaurante abierto</button></div>
- </section>
+<section id="home"></section>
 <section id="res" hidden="">
 <div class="row"><button class="sec" id="od">Más cerca</button><button class="sec" id="oa">Abiertos primero</button></div>
-<p id="msg" aria-live="polite"></p><div id="list"></div>
+<p id="msg" aria-live="polite"></p><a class="btn sec" id="gmaps" target="_blank" rel="noopener" href="#">🔍 Ver esto en Google Maps</a><div id="list"></div>
 <small>Datos: © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Los horarios pueden estar desactualizados.</small>
 </section>
 </main>
 <nav><button data-n="home">🏠 Inicio</button><button data-n="fav">⭐ Favoritos</button><button data-n="sug">➕ Sugerir</button></nav>
 <script>
 const $=s=>document.querySelector(s);
+// Si tenes llave de Google Places, pegala aca entre comillas. Si esta vacia, usa OpenStreetMap.
+const GOOGLE_API_KEY="";
 // icono, nombre, filtro OSM, palabras clave
 const C=[
 ["💊","Farmacias",'["amenity"="pharmacy"]',"farmacia"],
@@ -89,6 +89,63 @@ const C=[
 ["🏨","Hoteles",'["tourism"="hotel"]',"hotel"],
 ["🛏️","Alojamientos",'["tourism"~"guest_house|hostel|motel|apartment"]',"alojamiento|hostel|hospedaje"],
 ["🧰","Otros servicios",'["craft"]',"otros"]];
+
+const LOCAL=[
+["Farmacia El Sol",0,-32.820065,-61.395881,"Lavalle 939","+543471422323"],
+["Farmacia",0,-32.821372,-61.392027,"Carcaraña 693",""],
+["Farmacia Mendoza",0,-32.817562,-61.381477,"Necochea",""],
+["Leños y calderos",2,-32.811229,-61.389368,"Oroño 898",""],
+["Casa Levadura",2,-32.81308,-61.395275,"Moreno 702","+5493471346070"],
+["Pizzería El Progreso",3,-32.81194,-61.396303,"San Martín 822","+543471479227"],
+["El Chavo de la 9",3,-32.809987,-61.396815,"Av. Santa Fe, Suipacha 1188","+543471428887"],
+["Brasas Burger",3,-32.812159,-61.39631,"San Martín 801","+543471344146"],
+["Rotiseria Cris",3,-32.820283,-61.404305,"Blvd. Balcarce 1526","+543471421884"],
+["Rotiseria Yaco",3,-32.80508,-61.400435,"Laprida 1494",""],
+["Supermercado Rural",4,-32.811178,-61.390295,"Av. Santa Fe 752","+543471684440"],
+["Supermercado Johansen",4,-32.817467,-61.403862,"Ocampo 1551","+543471427220"],
+["Supermercado Galasso",4,-32.807418,-61.411524,"Av. Santa Fe 2308","+543471423177"],
+["Supermercado La Gran Muralla",4,-32.812941,-61.402856,"Blvd. Centenario 1501-1599",""],
+["Estación de Servicio Petrosur",5,-32.826375,-61.399704,"O. Lagos 395","+543471422273"],
+["Urutaù veterinaria",6,-32.810969,-61.401698,"Laprida 836","+543471343410"],
+["Veterinaria Cazorla",6,-32.818931,-61.388861,"Rivadavia 502","+543471527566"],
+["Clinica Veterinaria",6,-32.816155,-61.386568,"Belgrano 571",""],
+["Ninquihuen Clinica Veterinaria",6,-32.810118,-61.396275,"Av. Santa Fe","+543471426416"],
+["Infinito",6,-32.810199,-61.396333,"Cañada de Gómez",""],
+["Mares Clínica entre varios",7,-32.813613,-61.397412,"Blvd. Centenario 1165","+543471523949"],
+["Sanatorio Integrado",7,-32.810873,-61.395848,"San Martín 943","+543471422580"],
+["Link Credicoop",8,-32.819512,-61.394944,"Hipólito Yrigoyen 172","+543471422167"],
+["Banco Galicia",9,-32.818962,-61.396181,"Ocampo 978",""],
+["Banco Credicoop",9,-32.819989,-61.39337,"España 152","+543471422167"],
+["Banco de la Nación Argentina",9,-32.819198,-61.39468,"Ocampo 898","+543471422959"],
+["Banco Macro",9,-32.819622,-61.39482,"Hipólito Yrigoyen 151","+543471423710"],
+["Cerrajería Integral",10,-32.820608,-61.395739,"Aizpuru 941","+543471674768"],
+["Cerrajería Tarallo",10,-32.818952,-61.391164,"Ballesteros 677","+543471671080"],
+["Peluquería Bella Flor",15,-32.809586,-61.385261,"Belgrano 1270","+543471672320"],
+["Imagen Peluquería",15,-32.820077,-61.396984,"Lavalle 1012","+543471515974"],
+["Ferretería Ocampo",18,-32.817414,-61.404311,"Ocampo 1569","+543471421908"],
+["Ferretería Ferrecan",18,-32.815892,-61.392199,"Necochea & España","+543471683595"],
+["Ferretería El Gran Pastor",18,-32.818609,-61.391276,"Rivadavia 698","+543471684678"]
+["A Lo De Campa",4,null,null,"Guiraldes 2510","+5434715523698"],
+["Maxikiosco Feliz",4,null,null,"Av. Santa Fe 1706","+543471479214"],
+["Distribuidora Nahuel - Multidietética",4,null,null,"Av. Santa Fe 2714","+543471437624"],
+["Farisi",4,null,null,"Laprida 892","+543471424283"],
+["Almacén La Loma",4,null,null,"Maipú y José Hernández","+543471423544"],
+["Autoservicio Centenario",4,null,null,"Av. Santa Fe 1212","+543471423446"],
+["El Sol Supermercado",4,null,null,"Estrada 463","+543471421958"],
+
+["Centenario Almacén",4,null,null,"Bv. Centenario 575","+543471420164"],
+["For-Frut",4,null,null,"Lavalle 522","+5434715555863"],
+["El Santo",4,null,null,"Bv. Centenario 825","+5434715586110"],
+["Mi Cuñado",4,null,null,"Mitre y 9 de Julio","+5434715540249"],
+["Kiosco",4,null,null,"Bolívar 869","+543471420515"],
+["Despensa Elida",4,null,null,"Derqui 1454","+5434715680603"],
+["Maxikiosco Bolívar",4,null,null,"Bolívar 737","+5434715563622"],
+["Lácteos Alem SRL",4,null,null,"Alem 467",""],
+["Alma-Zen",21,null,null,"Mitre 408","+543471427193"],
+["Hotel Avenida",19,null,null,"Av. Santa Fe 665","+543471421840"],
+["Hotel Verdesole",19,null,null,"Av. Santa Fe 1698","+543471423323"],
+["Hotel Universal",19,null,null,"Schnack 37","+543471422013"],
+];
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0301]/g,"");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}};
@@ -140,14 +197,14 @@ const dist=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2)
 
 function card(x){
  const a=abierto(x.hours),tel=x.tel.replace(/[^\d+]/g,""),wa=x.wa.replace(/\D/g,"");
- return `<div class="card"><h3>${x.icon} ${esc(x.name)}</h3><div>${esc(x.cat)}${pos?` · ${dist(pos,[x.lat,x.lon]).toFixed(1)} km en línea recta`:""}</div>
+ return `<div class="card"><h3>${x.icon} ${esc(x.name)}</h3><div>${esc(x.cat)}${pos&&x.lat?` · ${dist(pos,[x.lat,x.lon]).toFixed(1)} km en línea recta`:""}</div>
  <div class="${a===null?"":a?"si":"no"}">${a===null?"Estado sin confirmar":a?"ABIERTO":"CERRADO"}</div>
- <div class="row"><a class="btn" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}">Cómo llegar</a>${tel?`<a class="btn" href="tel:${tel}">Llamar</a>`:""}${wa?`<a class="btn" target="_blank" href="https://wa.me/${wa}">WhatsApp</a>`:""}<button class="sec" data-fav="${x.id}">${load("fav").some(f=>f.id===x.id)?"★ Guardado":"☆ Guardar"}</button><button class="sec" data-share="${x.id}">Compartir</button></div>
+ <div class="row"><a class="btn" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat?x.lat+','+x.lon:encodeURIComponent((x.addr||x.name)+", Cañada de Gómez, Santa Fe")}">Cómo llegar</a>${tel?`<a class="btn" href="tel:${tel}">Llamar</a>`:""}${wa?`<a class="btn" target="_blank" href="https://wa.me/${wa}">WhatsApp</a>`:""}<button class="sec" data-fav="${x.id}">${load("fav").some(f=>f.id===x.id)?"★ Guardado":"☆ Guardar"}</button><button class="sec" data-share="${x.id}">Compartir</button></div>
  <details><summary>Ver detalles</summary><p>${esc(x.addr||"Dirección no informada")}<br>Horario: ${esc(x.hours||"no informado")}<br>Teléfono: ${esc(x.tel||"no informado")}</p><a target="_blank" href="https://www.openstreetmap.org/${x.id}">Ver o corregir en OpenStreetMap</a></details></div>`;
 }
 function render(){
- let l=[...items];
- if(pos)l.sort((a,b)=>dist(pos,[a.lat,a.lon])-dist(pos,[b.lat,b.lon]));
+ let l=[...(window.__local||[]),...items.filter(a=>!(window.__local||[]).some(b=>norm(b.name)===norm(a.name)))];
+ if(pos)l.sort((a,b)=>(a.lat?dist(pos,[a.lat,a.lon]):999)-(b.lat?dist(pos,[b.lat,b.lon]):999));
  const r=x=>{const a=abierto(x.hours);return a?0:a===null?1:2};
  if(soloAbiertos)l.sort((a,b)=>r(a)-r(b));
  $("#list").innerHTML=l.map(card).join("");
@@ -159,11 +216,24 @@ async function search(i,text,retry){
  if(i===1){msg("Turnos publicados por @farmacias_cgomez en Instagram. Revisá la fecha.");$("#list").innerHTML='<a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/farmacias_cgomez/">Ver farmacia de turno</a>';return}
  if(!pos){try{await gps()}catch{return msg("Necesito una ubicación: activala o elegí otra ciudad.")}}
  msg("Buscando cerca tuyo…");
+ $("#gmaps").href=`https://www.google.com/maps/search/${encodeURIComponent((i>=0?C[i][1]:text)+" cerca de Cañada de Gómez")}/@${pos[0]},${pos[1]},14z`;
+ if(GOOGLE_API_KEY){
+  try{
+   const q=i>=0?C[i][1]:text;
+   const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":GOOGLE_API_KEY,"X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.location,places.internationalPhoneNumber,places.regularOpeningHours,places.rating"},body:JSON.stringify({textQuery:q,locationBias:{circle:{center:{latitude:pos[0],longitude:pos[1]},radius:8000}},maxResultCount:20,languageCode:"es"})});
+   const j=await r.json();if(j.places&&j.places.length){
+    items=j.places.filter(p=>p.location).map((p,ix)=>{const h=p.regularOpeningHours;return{id:"google/"+ix,lat:p.location.latitude,lon:p.location.longitude,name:p.displayName?.text||q,cat:cat[1],icon:cat[0],addr:p.formattedAddress||"",hours:h?("Abre: "+(h.weekdayDescriptions||[]).join(" | ")):"",tel:p.internationalPhoneNumber||"",wa:""}});
+    msg(items.length+" resultados de Google Maps a menos de 8 km");render();return;
+   }
+  }catch{}
+  msg("Google no respondió, probando OpenStreetMap…");
+ }
  const f=i>=0?C[i][2]:`["name"~"${text.replace(/[^\p{L}\p{N} ]/gu,"")}",i]`;
  const cat=i>=0?C[i]:["📌","Comercio"];
+ window.__local=LOCAL.filter(x=>{if(i>=0)return x[1]===i;const n=norm(text);return norm(x[0]).includes(n)||norm(C[x[1]][1]).includes(n)}).map(x=>({id:"local/"+x[0],lat:x[2],lon:x[3],name:x[0],cat:C[x[1]][1],icon:C[x[1]][0],addr:x[4],hours:"",tel:x[5],wa:""}));
  const mirrors=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.nchc.org.tw/api/interpreter"];
  let els=null;
- for(const radio of [5000,20000]){
+ for(const radio of [3000,8000]){
   const body=new URLSearchParams({data:`[out:json][timeout:30];nwr${f}(around:${radio},${pos[0]},${pos[1]});out center 100;`});
   for(const u of mirrors){
    try{const c=new AbortController();const to=setTimeout(()=>c.abort(),15000);
@@ -177,7 +247,7 @@ async function search(i,text,retry){
  if(id!==seq)return;
  if(els){
   items=els.map(e=>{const t=e.tags||{};return{id:e.type+"/"+e.id,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,name:t.name||cat[1]+" (sin nombre)",cat:cat[1],icon:cat[0],addr:[t["addr:street"],t["addr:housenumber"],t["addr:city"]].filter(Boolean).join(" "),hours:t.opening_hours||"",tel:(t.phone||t["contact:phone"]||t["contact:mobile"]||"").split(";")[0],wa:(t["contact:whatsapp"]||"").split(";")[0]}});
-  msg(items.length?items.length+" resultados":"No hay resultados cargados en OpenStreetMap. Podés sugerir el negocio.");render();return;
+  msg(((window.__local||[]).length+items.length)+" resultados a menos de 8 km":"No hay resultados cargados en OpenStreetMap a menos de 8 km. Podés sugerir el negocio.");render();return;
  }
  // Respaldo 2: Photon (busca por tipo de negocio, no por nombre)
  try{
@@ -189,18 +259,18 @@ async function search(i,text,retry){
   else url=`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${pos[0]}&lon=${pos[1]}&limit=50`;
   const r=await fetch(url);const j=await r.json();
   if(id!==seq)return;
-  const feats=(j.features||[]).filter(x=>x.geometry&&x.geometry.coordinates);
+  const feats=(j.features||[]).filter(x=>x.geometry&&x.geometry.coordinates).filter(x=>dist(pos,[x.geometry.coordinates[1],x.geometry.coordinates[0]])<=8).sort((a,b)=>dist(pos,[a.geometry.coordinates[1],a.geometry.coordinates[0]])-dist(pos,[b.geometry.coordinates[1],b.geometry.coordinates[0]]));
   items=feats.map((x,ix)=>{const p=x.properties||{};return{id:"photon/"+(p.osm_id||ix),lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],name:p.name||cat[1]+" (sin nombre)",cat:cat[1],icon:cat[0],addr:[p.street,p.housenumber,p.city||p.town].filter(Boolean).join(" "),hours:"",tel:"",wa:""}});
-  if(items.length){msg(items.length+" resultados (búsqueda alternativa)");render();return}
+  if(items.length){msg(items.length+" resultados a menos de 8 km (búsqueda alternativa)");render();return}
  }catch{}
  // Respaldo 3: Nominatim por nombre en singular / texto
  try{
   const q=i>=0?C[i][1].replace(/s$/,""):text;
-  const vb=`${pos[1]-0.3},${pos[0]+0.3},${pos[1]+0.3},${pos[0]-0.3}`;
+  const vb=`${pos[1]-0.08},${pos[0]+0.08},${pos[1]+0.08},${pos[0]-0.08}`;
   const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=50&addressdetails=1&viewbox=${vb}&bounded=1&q=`+encodeURIComponent(q));
   const j=await r.json();if(id!==seq)return;
-  items=j.filter(e=>e.lat&&e.lon).map((e,ix)=>{const a=e.address||{};return{id:"nominatim/"+(e.osm_id||ix),lat:+e.lat,lon:+e.lon,name:e.display_name.split(",")[0]||cat[1],cat:cat[1],icon:cat[0],addr:[a.road,a.house_number,a.city||a.town||a.village].filter(Boolean).join(" "),hours:"",tel:"",wa:""}});
-  if(items.length){msg(items.length+" resultados (búsqueda alternativa)");render();return}
+  items=j.filter(e=>e.lat&&e.lon&&dist(pos,[+e.lat,+e.lon])<=8).map((e,ix)=>{const a=e.address||{};return{id:"nominatim/"+(e.osm_id||ix),lat:+e.lat,lon:+e.lon,name:e.display_name.split(",")[0]||cat[1],cat:cat[1],icon:cat[0],addr:[a.road,a.house_number,a.city||a.town||a.village].filter(Boolean).join(" "),hours:"",tel:"",wa:""}});
+  if(items.length){msg(items.length+" resultados a menos de 8 km (búsqueda alternativa)");render();return}
  }catch{}
  if(id===seq)msg('El servicio de mapas no respondió. <button class="btn" id="retry">Reintentar</button>');
 }
@@ -223,7 +293,7 @@ document.addEventListener("click",e=>{
  if(d.fav){const f=load("fav"),ya=f.some(v=>v.id===id);save("fav",ya?f.filter(v=>v.id!==id):[...f,x]);b.textContent=ya?"☆ Guardar":"★ Guardado"}
  if(d.share){const t=`${x.name} https://www.openstreetmap.org/${x.id}`;navigator.share?navigator.share({text:t}).catch(()=>{}):window.open("https://wa.me/?text="+encodeURIComponent(t))}
  if(d.n==="home"){show("home");home()}
-  if(d.n==="fav"){seq++;show("res");items=load("fav");$("#msg").textContent=items.length?"Tus favoritos":"Todavía no guardaste favoritos.";render()}
+  if(d.n==="fav"){seq++;window.__local=[];show("res");items=load("fav");$("#msg").textContent=items.length?"Tus favoritos":"Todavía no guardaste favoritos.";render()}
  if(d.n==="sug"){const n=prompt("Nombre, rubro y dirección del negocio");if(n)window.open("https://wa.me/?text="+encodeURIComponent("Sugerencia para CERCA MÍO: "+n))}
 });
 home();
